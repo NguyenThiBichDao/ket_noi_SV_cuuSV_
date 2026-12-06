@@ -21,3 +21,11 @@ npm-debug.log*
 # Thu muc file upload cua nguoi dung
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# File rac Windows/WSL va file nhap
+*:Zone.Identifier
+*.save
+
+# Thu muc file upload cua nguoi dung
+backend/uploads/*
+!backend/uploads/.gitkeep
