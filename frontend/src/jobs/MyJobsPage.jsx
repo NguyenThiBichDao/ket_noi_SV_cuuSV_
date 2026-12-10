@@ -277,27 +277,37 @@ export default function MyJobsPage() {
                   )}
 
                   {['Hidden', 'Removed'].includes(job.status) && (
-                    <div className="my-job-moderation">
-                      <strong>
-                        {job.status === 'Hidden'
-                          ? 'Tin tuyển dụng đang bị ẩn'
-                          : 'Tin tuyển dụng đã bị gỡ'}
-                      </strong>
+  <div className="my-job-moderation">
+    <strong>
+      {job.status === 'Hidden'
+        ? job.moderation_action === 'RequestRevision'
+          ? 'Admin yêu cầu chỉnh sửa tin tuyển dụng'
+          : 'Tin tuyển dụng đang bị ẩn'
+        : 'Tin tuyển dụng đã bị gỡ'}
+    </strong>
 
-                      <p>
-                        Lý do xử lý:{' '}
-                        {job.moderation_reason ||
-                          'Chưa có thông tin lý do.'}
-                      </p>
+    <p>
+      Lý do xử lý:{' '}
+      {job.moderation_reason ||
+        'Chưa có thông tin lý do.'}
+    </p>
 
-                      {job.moderated_at && (
-                        <small>
-                          Thời gian xử lý:{' '}
-                          {formatDate(job.moderated_at)}
-                        </small>
-                      )}
-                    </div>
-                  )}
+    {job.moderated_at && (
+      <small>
+        Thời gian xử lý:{' '}
+        {formatDate(job.moderated_at)}
+      </small>
+    )}
+
+    {job.status === 'Hidden' &&
+      job.moderation_action === 'RequestRevision' && (
+        <p>
+          Vui lòng chỉnh sửa nội dung theo yêu cầu của Admin
+          và gửi lại để tin được công khai.
+        </p>
+      )}
+  </div>
+)}
 
                   {job.status === 'Closed' && (
                     <div className="my-job-closed-notice">
@@ -306,9 +316,20 @@ export default function MyJobsPage() {
                   )}
 
                   <div className="my-job-actions">
-                    <Link to={`/jobs/${job._id}`}>
-                      Xem chi tiết
-                    </Link>
+                  {job.status === 'Hidden' &&
+                    job.moderation_action === 'RequestRevision' && (
+                      <Link
+                        to={`/jobs/${job._id}/edit`}
+                        className="primary-button"
+                      >
+                        Chỉnh sửa và gửi lại
+                      </Link>
+                    )}
+                    {['Published', 'Approved'].includes(job.status) && (
+                      <Link to={`/jobs/${job._id}`}>
+                        Xem chi tiết
+                      </Link>
+                    )}
 
                     <Link to={`/jobs/${job._id}/applicants`}>
                       Xem ứng viên

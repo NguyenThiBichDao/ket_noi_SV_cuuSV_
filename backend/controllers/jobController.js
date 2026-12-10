@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const JobPosting = require('../models/JobModel');
+const Notification = require('../models/NotificationModel');
 
 // Kiểm tra người dùng có đủ điều kiện đăng tin hay không.
 const kiemTraQuyenDangTin = (user) => {
@@ -270,10 +271,12 @@ const layDanhSachTinQuanLy = async (req, res) => {
 };
 
 // 6. Admin giám sát: ẩn, gỡ hoặc khôi phục tin.
+
+// 6. Admin ẩn, yêu cầu chỉnh sửa, gỡ hoặc khôi phục tin.
 const capNhatTrangThaiTin = async (req, res) => {
   try {
     const { jobId } = req.params;
-    const { status, reason } = req.body;
+    const { status, reason, action } = req.body;
 
     if (!mongoose.isValidObjectId(jobId)) {
       return res.status(400).json({
@@ -284,6 +287,15 @@ const capNhatTrangThaiTin = async (req, res) => {
     if (!['Published', 'Hidden', 'Removed'].includes(status)) {
       return res.status(400).json({
         message: 'Thao tác quản lý tin không hợp lệ.'
+      });
+    }
+
+    if (
+      status === 'Hidden' &&
+      !['Hide', 'RequestRevision'].includes(action)
+    ) {
+      return res.status(400).json({
+        message: 'Vui lòng chọn ẩn tin hoặc yêu cầu chỉnh sửa.'
       });
     }
 
@@ -309,36 +321,109 @@ const capNhatTrangThaiTin = async (req, res) => {
       });
     }
 
-    // Không cho khôi phục tin đã gỡ.
     if (job.status === 'Removed') {
       return res.status(400).json({
         message: 'Tin đã bị gỡ và không thể khôi phục.'
       });
     }
 
-    // Chỉ cho phép khôi phục tin đang bị ẩn.
-    if (status === 'Published' && job.status !== 'Hidden') {
-      return res.status(400).json({
-        message: 'Chỉ có thể khôi phục tin đang bị ẩn.'
-      });
+    if (status === 'Published') {
+      if (job.status !== 'Hidden') {
+        return res.status(400).json({
+          message: 'Chỉ có thể khôi phục tin đang bị ẩn.'
+        });
+      }
+
+      if (job.moderation_action === 'RequestRevision') {
+        return res.status(400).json({
+          message:
+            'Tin đang được yêu cầu chỉnh sửa. Người đăng phải chỉnh sửa và gửi lại trước khi công khai.'
+        });
+      }
     }
 
     job.status = status;
     job.moderation_reason = status === 'Published' ? '' : lyDo;
+    job.moderation_action =
+      status === 'Hidden' ? action : null;
     job.moderated_by = req.user.id;
     job.moderated_at = new Date();
     job.version += 1;
 
     await job.save();
+    console.log('=== KIỂM TRA XỬ LÝ TIN ===');
+    console.log({
+      jobId: String(job._id),
+      creatorId: String(job.creator_id),
+      status: job.status,
+      action: action,
+      moderation_action: job.moderation_action
+    });
 
     let message = 'Đã cập nhật tin tuyển dụng thành công.';
 
-    if (status === 'Hidden') {
+    if (status === 'Hidden' && action === 'Hide') {
       message = 'Đã tạm ẩn tin tuyển dụng để kiểm tra.';
+    } else if (
+      status === 'Hidden' &&
+      action === 'RequestRevision'
+    ) {
+      message = 'Đã yêu cầu người đăng chỉnh sửa tin tuyển dụng.';
     } else if (status === 'Removed') {
       message = 'Đã gỡ tin tuyển dụng khỏi hệ thống công khai.';
     } else if (status === 'Published') {
       message = 'Đã khôi phục và công khai tin tuyển dụng.';
+    }
+
+    // Gửi thông báo cho người đăng.
+    try {
+      let title = '';
+      let notificationMessage = '';
+
+      if (status === 'Hidden' && action === 'Hide') {
+        title = 'Tin tuyển dụng đã bị ẩn';
+        notificationMessage =
+          `Tin "${job.title}" đã tạm thời bị ẩn. Lý do: ${lyDo}`;
+      } else if (
+        status === 'Hidden' &&
+        action === 'RequestRevision'
+      ) {
+        title = 'Tin tuyển dụng cần được chỉnh sửa';
+        notificationMessage =
+          `Tin "${job.title}" cần được chỉnh sửa và gửi lại. Lý do: ${lyDo}`;
+      } else if (status === 'Removed') {
+        title = 'Tin tuyển dụng đã bị gỡ';
+        notificationMessage =
+          `Tin "${job.title}" đã bị gỡ khỏi hệ thống. Lý do: ${lyDo}`;
+      } else if (status === 'Published') {
+        title = 'Tin tuyển dụng đã được khôi phục';
+        notificationMessage =
+          `Tin "${job.title}" đã được Admin khôi phục và công khai trở lại.`;
+      }
+
+      if (title) {
+        const newNotification = await Notification.create({
+          recipient_id: job.creator_id,
+          sender_id: req.user.id,
+          type: 'JobModeration',
+          title,
+          message: notificationMessage,
+          related_job: job._id,
+          is_read: false
+        });
+
+        console.log('ĐÃ TẠO THÔNG BÁO:', {
+          notificationId: String(newNotification._id),
+          recipientId: String(newNotification.recipient_id),
+          type: newNotification.type
+        });
+      }
+    } catch (notificationError) {
+      // Không để lỗi thông báo làm ảnh hưởng thao tác quản lý tin.
+      console.error(
+        'Không thể tạo thông báo xử lý tin tuyển dụng:',
+        notificationError
+      );
     }
 
     return res.json({ message, job });
@@ -348,6 +433,71 @@ const capNhatTrangThaiTin = async (req, res) => {
 
     return res.status(500).json({
       message: 'Không thể cập nhật trạng thái tin tuyển dụng.'
+    });
+  }
+};
+
+
+// 7. Người đăng chỉnh sửa và gửi lại tin được Admin yêu cầu.
+const guiTinYeuCauChinhSua = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+
+    if (!mongoose.isValidObjectId(jobId)) {
+      return res.status(400).json({
+        message: 'ID tin tuyển dụng không hợp lệ.'
+      });
+    }
+
+    const loiDuLieu = kiemTraDuLieuTin(req.body);
+
+    if (loiDuLieu) {
+      return res.status(400).json({
+        message: loiDuLieu
+      });
+    }
+
+    const job = await JobPosting.findOne({
+      _id: jobId,
+      creator_id: req.user.id
+    });
+
+    if (!job) {
+      return res.status(404).json({
+        message: 'Không tìm thấy tin tuyển dụng thuộc tài khoản của bạn.'
+      });
+    }
+
+    if (
+      job.status !== 'Hidden' ||
+      job.moderation_action !== 'RequestRevision'
+    ) {
+      return res.status(400).json({
+        message:
+          'Tin này không ở trạng thái được yêu cầu chỉnh sửa.'
+      });
+    }
+
+    Object.assign(job, layDuLieuTin(req.body));
+
+    job.status = 'Published';
+    job.moderation_action = null;
+    job.moderation_reason = '';
+    job.version += 1;
+
+    await job.save();
+         
+    return res.json({
+      message:
+        'Tin đã được cập nhật và công khai trở lại thành công.',
+      job
+    });
+
+  } catch (error) {
+    console.error('Lỗi gửi lại tin tuyển dụng:', error);
+
+    return res.status(500).json({
+      message: 'Không thể gửi lại tin tuyển dụng.'
     });
   }
 };
@@ -405,7 +555,8 @@ module.exports = {
   layChiTietTin,
   layTinCuaToi,
   layDanhSachTinQuanLy,
-  capNhatTrangThaiTin,
+    capNhatTrangThaiTin,
+  guiTinYeuCauChinhSua,
   dongTinTuyenDung,
 
   // Giữ alias tạm thời để tránh lỗi nếu nơi khác còn import tên cũ.

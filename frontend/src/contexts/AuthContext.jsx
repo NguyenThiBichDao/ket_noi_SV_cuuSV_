@@ -29,7 +29,7 @@ function layToken(response) {
 
 function docNguoiDungLocal() {
   try {
-    return JSON.parse(localStorage.getItem('user') || 'null');
+    return JSON.parse(sessionStorage.getItem('user') || 'null');
   } catch {
     return null;
   }
@@ -38,7 +38,7 @@ function docNguoiDungLocal() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(docNguoiDungLocal);
   const [token, setToken] = useState(
-    () => localStorage.getItem('token')
+    () => sessionStorage.getItem('token')
   );
   const [loading, setLoading] = useState(true);
 
@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
     if (!userData) return;
 
     setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
+    sessionStorage.setItem('user', JSON.stringify(userData));
   }, []);
 
   const login = useCallback(async (email, password) => {
@@ -63,8 +63,8 @@ export function AuthProvider({ children }) {
       throw new Error('Không nhận được thông tin vai trò tài khoản.');
     }
 
-    localStorage.setItem('token', newToken);
-    localStorage.setItem('user', JSON.stringify(userData));
+    sessionStorage.setItem('token', newToken);
+    sessionStorage.setItem('user', JSON.stringify(userData));
 
     setToken(newToken);
     setUser(userData);
@@ -91,15 +91,15 @@ export function AuthProvider({ children }) {
 }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
 
     setToken(null);
     setUser(null);
   }, []);
 
   const refreshUser = useCallback(async () => {
-    if (!localStorage.getItem('token')) {
+    if (!sessionStorage.getItem('token')) {
       setUser(null);
       setToken(null);
       return null;
@@ -120,7 +120,7 @@ export function AuthProvider({ children }) {
     let isMounted = true;
 
     const khoiTaoPhien = async () => {
-      const savedToken = localStorage.getItem('token');
+      const savedToken = sessionStorage.getItem('token');
 
       if (!savedToken) {
         if (isMounted) setLoading(false);
@@ -146,12 +146,12 @@ export function AuthProvider({ children }) {
         if (isMounted && currentUser) {
           setToken(savedToken);
           setUser(currentUser);
-          localStorage.setItem('user', JSON.stringify(currentUser));
+          sessionStorage.setItem('user', JSON.stringify(currentUser));
         }
       } catch (error) {
         // Token hết hạn hoặc không hợp lệ.
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('user');
 
         if (isMounted) {
           setToken(null);

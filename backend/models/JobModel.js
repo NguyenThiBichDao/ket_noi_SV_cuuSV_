@@ -75,11 +75,18 @@ const jobSchema = new mongoose.Schema({
     default: 'Published'
   },
 
-  // Thông tin xử lý vi phạm của Admin.
-  moderation_reason: {
-    type: String,
-    default: ''
-  },
+  // Phân biệt Admin chỉ ẩn tin hay yêu cầu người đăng chỉnh sửa.
+moderation_action: {
+  type: String,
+  enum: ['Hide', 'RequestRevision', null],
+  default: null
+},
+
+// Thông tin xử lý vi phạm của Admin.
+moderation_reason: {
+  type: String,
+  default: ''
+},
 
   moderated_by: {
     type: mongoose.Schema.Types.ObjectId,

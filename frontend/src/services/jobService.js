@@ -24,6 +24,19 @@ export const createJob = async (jobData) => {
   return response.data;
 };
 
+// Người đăng chỉnh sửa và gửi lại tin mà Admin đã yêu cầu sửa.
+export const resubmitJob = async (jobId, jobData) => {
+  if (!jobId) {
+    throw new Error('Không tìm thấy mã tin tuyển dụng.');
+  }
+
+  const response = await api.put(
+    `/jobs/${jobId}/resubmit`,
+    jobData
+  );
+
+  return response.data;
+};
 // Lấy danh sách tin của người dùng hiện tại.
 export const getMyJobs = async (params = {}) => {
   const response = await api.get('/jobs/my-jobs', { params });
@@ -58,6 +71,7 @@ const jobService = {
   getJobs,
   getJobById,
   createJob,
+  resubmitJob,
   getMyJobs,
   closeJob,
   updateJobStatus

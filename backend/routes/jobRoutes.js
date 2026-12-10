@@ -8,6 +8,7 @@ const {
   layTinCuaToi,
   layDanhSachTinQuanLy,
   capNhatTrangThaiTin,
+  guiTinYeuCauChinhSua,
   dongTinTuyenDung
 } = require('../controllers/jobController');
 
@@ -43,6 +44,13 @@ router.put(
   capNhatTrangThaiTin
 );
 
+// Người đăng chỉnh sửa và gửi lại tin theo yêu cầu của Admin.
+router.put(
+  '/:jobId/resubmit',
+  xacThucToken,
+  kiemTraVaiTro(['Recruiter', 'Alumni']),
+  guiTinYeuCauChinhSua
+);
 // Người đăng đóng tin của mình.
 router.put(
   '/:jobId/close',

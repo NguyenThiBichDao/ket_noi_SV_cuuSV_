@@ -31,6 +31,7 @@ import JobsPage from './jobs/JobsPage';
 import JobDetailPage from './jobs/JobDetailPage';
 import CreateJobPage from './jobs/CreateJobPage';
 import MyJobsPage from './jobs/MyJobsPage';
+import EditJobPage from './jobs/EditJobPage';
 import MyApplicationsPage from './applications/MyApplicationsPage';
 import ApplicantsPage from './applications/ApplicantsPage';
 
@@ -121,6 +122,15 @@ export default function App() {
   element={
     <RoleGuard allowedRoles={['Alumni', 'Recruiter']}>
       <MyJobsPage />
+    </RoleGuard>
+  }
+/>
+
+<Route
+  path="/jobs/:jobId/edit"
+  element={
+    <RoleGuard allowedRoles={['Alumni', 'Recruiter']}>
+      <EditJobPage />
     </RoleGuard>
   }
 />

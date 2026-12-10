@@ -110,10 +110,12 @@ export default function ManageJobsPage() {
     }
 
     const actionMessages = {
-      Hidden: 'Bạn có chắc muốn ẩn tin tuyển dụng này?',
-      Removed: 'Bạn có chắc muốn gỡ tin tuyển dụng này?',
-      Published: 'Bạn có chắc muốn khôi phục và công khai tin này?'
-    };
+  Hidden: 'Bạn có chắc muốn ẩn tin tuyển dụng này?',
+  RequestRevision:
+    'Bạn có chắc muốn yêu cầu người đăng chỉnh sửa tin này?',
+  Removed: 'Bạn có chắc muốn gỡ tin tuyển dụng này?',
+  Published: 'Bạn có chắc muốn khôi phục và công khai tin này?'
+};
 
     if (!window.confirm(actionMessages[actionType])) return;
 
@@ -121,22 +123,37 @@ export default function ManageJobsPage() {
       setSubmitting(true);
       setError('');
 
-      await API.put(`/jobs/admin/${jobId}/status`, {
-        status: actionType,
-        reason: reason.trim()
-      });
+      const status =
+  actionType === 'RequestRevision'
+    ? 'Hidden'
+    : actionType;
+
+const action =
+  actionType === 'RequestRevision'
+    ? 'RequestRevision'
+    : actionType === 'Hidden'
+      ? 'Hide'
+      : undefined;
+
+await API.put(`/jobs/admin/${jobId}/status`, {
+  status,
+  action,
+  reason: reason.trim()
+});
 
       setSelectedJob(null);
       setActionType('');
       setReason('');
 
       setSuccess(
-        actionType === 'Published'
-          ? 'Đã khôi phục và công khai tin tuyển dụng.'
-          : actionType === 'Hidden'
-            ? 'Đã ẩn tin tuyển dụng thành công.'
-            : 'Đã gỡ tin tuyển dụng thành công.'
-      );
+  actionType === 'Published'
+    ? 'Đã khôi phục và công khai tin tuyển dụng.'
+    : actionType === 'Hidden'
+      ? 'Đã ẩn tin tuyển dụng thành công.'
+      : actionType === 'RequestRevision'
+        ? 'Đã gửi yêu cầu chỉnh sửa cho người đăng.'
+        : 'Đã gỡ tin tuyển dụng thành công.'
+);
 
       await fetchJobs();
     } catch (err) {
@@ -150,22 +167,32 @@ export default function ManageJobsPage() {
   };
 
   const getActionTitle = () => {
-    if (actionType === 'Hidden') return 'Ẩn tin tuyển dụng';
-    if (actionType === 'Removed') return 'Gỡ tin tuyển dụng';
-    return 'Khôi phục tin tuyển dụng';
-  };
+  if (actionType === 'Hidden') return 'Ẩn tin tuyển dụng';
 
-  const getActionDescription = () => {
-    if (actionType === 'Hidden') {
-      return 'Tin sẽ tạm thời không hiển thị công khai trong thời gian Admin kiểm tra.';
-    }
+  if (actionType === 'RequestRevision') {
+    return 'Yêu cầu chỉnh sửa tin tuyển dụng';
+  }
 
-    if (actionType === 'Removed') {
-      return 'Tin sẽ bị gỡ khỏi danh sách công khai và không thể khôi phục bằng chức năng hiện tại.';
-    }
+  if (actionType === 'Removed') return 'Gỡ tin tuyển dụng';
 
-    return 'Tin đang bị ẩn sẽ được công khai trở lại.';
-  };
+  return 'Khôi phục tin tuyển dụng';
+};
+
+const getActionDescription = () => {
+  if (actionType === 'Hidden') {
+    return 'Tin sẽ tạm thời không hiển thị công khai. Người đăng sẽ nhận được thông báo về việc ẩn tin.';
+  }
+
+  if (actionType === 'RequestRevision') {
+    return 'Tin sẽ bị ẩn khỏi danh sách công khai. Người đăng nhận được thông báo, chỉnh sửa nội dung và gửi lại trước khi tin được công khai trở lại.';
+  }
+
+  if (actionType === 'Removed') {
+    return 'Tin sẽ bị gỡ khỏi danh sách công khai và không thể khôi phục bằng chức năng hiện tại.';
+  }
+
+  return 'Tin đang bị ẩn thông thường sẽ được công khai trở lại. Tin đang chờ chỉnh sửa không thể khôi phục bằng thao tác này.';
+};
 
   const getEmptyMessage = () => {
     if (filter === 'Published') return 'Không có tin tuyển dụng đang công khai.';
@@ -286,40 +313,53 @@ export default function ManageJobsPage() {
 
                 <div className="admin-job-actions">
                   {job.status === 'Published' && (
-                    <>
-                      <button
-                        className="admin-action-btn hide"
-                        onClick={() => openActionModal(job, 'Hidden')}
-                      >
-                        Ẩn tin
-                      </button>
+  <>
+    <button
+      className="admin-action-btn hide"
+      onClick={() => openActionModal(job, 'Hidden')}
+    >
+      Ẩn tin
+    </button>
 
-                      <button
-                        className="admin-action-btn reject"
-                        onClick={() => openActionModal(job, 'Removed')}
-                      >
-                        Gỡ tin
-                      </button>
-                    </>
-                  )}
+    <button
+      className="admin-action-btn approve"
+      onClick={() => openActionModal(job, 'RequestRevision')}
+    >
+      Yêu cầu chỉnh sửa
+    </button>
+
+    <button
+      className="admin-action-btn reject"
+      onClick={() => openActionModal(job, 'Removed')}
+    >
+      Gỡ tin
+    </button>
+  </>
+)}
 
                   {job.status === 'Hidden' && (
-                    <>
-                      <button
-                        className="admin-action-btn approve"
-                        onClick={() => openActionModal(job, 'Published')}
-                      >
-                        Khôi phục tin
-                      </button>
+  <>
+    {job.moderation_action === 'RequestRevision' ? (
+      <span className="job-no-action">
+        Đang chờ người đăng chỉnh sửa và gửi lại.
+      </span>
+    ) : (
+      <button
+        className="admin-action-btn approve"
+        onClick={() => openActionModal(job, 'Published')}
+      >
+        Khôi phục tin
+      </button>
+    )}
 
-                      <button
-                        className="admin-action-btn reject"
-                        onClick={() => openActionModal(job, 'Removed')}
-                      >
-                        Gỡ tin
-                      </button>
-                    </>
-                  )}
+    <button
+      className="admin-action-btn reject"
+      onClick={() => openActionModal(job, 'Removed')}
+    >
+      Gỡ tin
+    </button>
+  </>
+)}
 
                   {job.status === 'Removed' && (
                     <span className="job-no-action">

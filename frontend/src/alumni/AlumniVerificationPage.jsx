@@ -19,7 +19,7 @@ function AlumniVerificationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
 
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
 
   const fetchStatus = async () => {
     if (!token) {

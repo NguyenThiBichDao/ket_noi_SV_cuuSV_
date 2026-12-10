@@ -17,9 +17,10 @@ const notificationSchema = new mongoose.Schema(
 
     type: {
       type: String,
-      enum: [
+         enum: [
         'ApplicationStatus',
         'NewApplication',
+        'JobModeration',
         'System'
       ],
       default: 'System',

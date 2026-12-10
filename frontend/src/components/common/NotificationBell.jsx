@@ -103,9 +103,18 @@ function NotificationBell() {
     // Thông báo về trạng thái hồ sơ ứng tuyển
     // Chuyển đến trang theo dõi hồ sơ ứng tuyển
     if (notification.type === 'ApplicationStatus') {
-      navigate('/applications/my-applications');
-      return;
-    }
+  navigate('/applications/my-applications');
+  return;
+}
+
+// Thông báo Admin xử lý tin tuyển dụng:
+// chuyển đến danh sách tin của người đăng để xem lý do
+// và chỉnh sửa nếu Admin yêu cầu.
+if (notification.type === 'JobModeration') {
+  navigate('/jobs/my-jobs');
+  return;
+}
+
 
     // Các thông báo khác có liên quan đến công việc
     // Chuyển đến trang chi tiết công việc

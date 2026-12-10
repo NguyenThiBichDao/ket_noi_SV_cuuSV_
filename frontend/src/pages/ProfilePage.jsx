@@ -6,7 +6,7 @@ export default function ProfilePage() {
   let user = null;
 
   try {
-    user = JSON.parse(localStorage.getItem('user') || 'null');
+    user = JSON.parse(sessionStorage.getItem('user') || 'null');
   } catch (error) {
     user = null;
   }
